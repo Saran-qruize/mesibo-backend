@@ -218,3 +218,35 @@ export async function usersGetRaw({ token, user, count }) {
   return data;
 }
 
+export async function userDeleteRaw({ token, user }) {
+  const appToken = token || process.env.MESIBO_APP_TOKEN;
+  if (!appToken) {
+    throw new Error('MESIBO_APP_TOKEN is required');
+  }
+  if (!user?.uid && !user?.address && !user?.addr) {
+    throw new Error('user.uid or user.address is required');
+  }
+  const params = new URLSearchParams();
+  const appendIfSet = (key, value) => {
+    if (value === undefined || value === null || value === '') return;
+    params.append(key, value);
+  };
+  params.append('op', 'userdel');
+  params.append('token', appToken);
+  appendIfSet('uid', user.uid);
+  appendIfSet('address', user.address || user.addr);
+  appendIfSet('addr', user.address || user.addr);
+  if (user.linked !== undefined) {
+    params.append('linked', user.linked ? 1 : 0);
+  }
+  // Also send the user payload for forward compatibility.
+  appendIfSet('user', JSON.stringify(user));
+
+  const res = await api.post('', params);
+  const data = res?.data ?? res;
+  if (!data?.result) {
+    throw new Error(data?.error || describeData(data, 'Mesibo userdel failed'));
+  }
+  return data;
+}
+

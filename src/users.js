@@ -97,6 +97,15 @@ export async function listUsers({ limit = 50, cursor, status = 'active' }) {
   return { rows, nextCursor };
 }
 
+export async function getUserByUidOrAddress({ uid, address }) {
+  if (!uid && !address) throw new Error('uid or address is required');
+  const sql = uid
+    ? 'SELECT * FROM users WHERE mesibo_user_id = ? LIMIT 1'
+    : 'SELECT * FROM users WHERE external_id = ? LIMIT 1';
+  const [rows] = await db.query(sql, [uid || address]);
+  return rows[0] || null;
+}
+
 export async function createUser({ phone, name }) {
   return loginOrCreateUser({ phone, name });
 }
@@ -122,6 +131,38 @@ export async function deleteUser(externalId, actor = 'admin') {
     await conn.query(
       'INSERT INTO audit_logs (actor, action, user_id, payload) VALUES (?, ?, ?, ?)',
       [actor, 'user_disabled', user.id, JSON.stringify({ externalId })]
+    );
+    await conn.commit();
+    return user;
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
+export async function deleteUserByUidOrAddress({ uid, address, actor = 'admin' }) {
+  if (!uid && !address) throw new Error('uid or address is required');
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      uid
+        ? 'SELECT * FROM users WHERE mesibo_user_id = ? FOR UPDATE'
+        : 'SELECT * FROM users WHERE external_id = ? FOR UPDATE',
+      [uid || address]
+    );
+    const user = rows[0];
+    if (!user) {
+      await conn.commit();
+      return null;
+    }
+
+    await conn.query('UPDATE users SET status = "disabled" WHERE id = ?', [user.id]);
+    await conn.query(
+      'INSERT INTO audit_logs (actor, action, user_id, payload) VALUES (?, ?, ?, ?)',
+      [actor, 'user_disabled', user.id, JSON.stringify({ uid, address })]
     );
     await conn.commit();
     return user;
