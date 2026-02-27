@@ -85,6 +85,27 @@ router.post('/usersget', requireAdmin, async (req, res) => {
   }
 });
 
+// Public lookup by phone/external_id (no admin key required)
+router.post('/userget', async (req, res) => {
+  try {
+    const phone = req.body?.phone || req.body?.address || req.body?.external_id;
+    if (!phone) {
+      return res.status(400).json({ error: 'phone is required' });
+    }
+    const user = await getUserByUidOrAddress({ address: phone });
+    if (!user) {
+      return res.status(404).json({ error: 'user not found' });
+    }
+    return res.json({
+      result: 'OK',
+      op: 'users',
+      users: user
+    });
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+});
+
 router.post('/userdel', requireAdmin, async (req, res) => {
   try {
     const { op, token, user } = req.body || {};

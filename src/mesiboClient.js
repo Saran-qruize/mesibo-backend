@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const defaultBase = 'https://api.mesibo.com/api.php';
+const defaultBase = 'https://api.mesibo.com/backend.php';
 function normalizeBase(raw) {
   const base = raw || defaultBase;
   const trimmed = base.replace(/\/+$/, '');
@@ -16,14 +16,23 @@ function normalizeBase(raw) {
   if (url.hostname === 'app.mesibo.com') {
     url.hostname = 'api.mesibo.com';
   }
-  // Ensure path ends with /api.php
-  if (!/api\.php$/.test(url.pathname)) {
-    url.pathname = url.pathname.endsWith('/api') ? `${url.pathname}.php` : '/api.php';
+  const path = url.pathname;
+  const isBackend = /backend\.php$/.test(path);
+  const isApi = /api\.php$/.test(path);
+  if (!isBackend && !isApi) {
+    url.pathname = path.endsWith('/backend')
+      ? `${path}.php`
+      : path.endsWith('/api')
+        ? `${path}.php`
+        : '/backend.php';
   }
   return url.toString().replace(/\/+$/, '');
 }
 
 const normalizedBase = normalizeBase(process.env.MESIBO_API_BASE);
+
+const DEFAULT_APP_ID = 'com.qruize.fivestar';
+const DEFAULT_APP_PACKAGE = 'com.qruize.fivestar';
 
 const api = axios.create({
   // Mesibo backend expects form-encoded payloads
@@ -56,21 +65,21 @@ async function postMesibo({ op, user, token }) {
   try {
     return await api.post('', params);
   } catch (err) {
+    const status = err.response?.status;
     const detail = describeData(err.response?.data, err.message);
-    throw new Error(detail || 'Mesibo request failed');
+    const msg = detail || 'Mesibo request failed';
+    throw new Error(status ? `${status}: ${msg}` : msg);
   }
 }
 
 function buildTokenPayload({ expireInSec, appId }) {
   const tokenPayload = {};
-  const resolvedAppId = appId || process.env.MESIBO_APP_ID;
-  const appPackage = process.env.MESIBO_APP_PACKAGE;
+  const resolvedAppId = appId || process.env.MESIBO_APP_ID || DEFAULT_APP_ID;
+  const appPackage = process.env.MESIBO_APP_PACKAGE || DEFAULT_APP_PACKAGE;
 
-  // For Android/iOS: include package/bundle when provided; include appid as given (Mesibo will validate).
-  if (appPackage) {
+  // Mesibo useradd requires appid + package/bundle for token binding.
+  if (appPackage || resolvedAppId) {
     tokenPayload.package = appPackage;
-  }
-  if (resolvedAppId) {
     tokenPayload.appid = resolvedAppId;
   }
   tokenPayload.v2 = true;
