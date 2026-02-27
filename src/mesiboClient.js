@@ -31,8 +31,8 @@ function normalizeBase(raw) {
 
 const normalizedBase = normalizeBase(process.env.MESIBO_API_BASE);
 
-const DEFAULT_APP_ID = 'com.qruize.fivestar';
-const DEFAULT_APP_PACKAGE = 'com.qruize.fivestar';
+const DEFAULT_APP_ID = 'com.fivestar.messenger';
+const DEFAULT_APP_PACKAGE = 'com.fivestar.messenger';
 
 const api = axios.create({
   // Mesibo backend expects form-encoded payloads
