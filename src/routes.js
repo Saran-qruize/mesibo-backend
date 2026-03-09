@@ -8,6 +8,8 @@ import {
 } from './users.js';
 
 const router = express.Router();
+// Enable userget logging by default; set USERGET_LOG=false to turn off
+const usergetLog = process.env.USERGET_LOG === 'false' ? false : true;
 
 function requireAdmin(req, res, next) {
   const expected = process.env.ADMIN_API_KEY;
@@ -89,12 +91,34 @@ router.post('/usersget', requireAdmin, async (req, res) => {
 router.post('/userget', async (req, res) => {
   try {
     const phone = req.body?.phone || req.body?.address || req.body?.external_id;
+    if (usergetLog) {
+      console.info('[userget] incoming', {
+        path: req.originalUrl,
+        method: req.method,
+        headers: {
+          'content-type': req.headers['content-type']
+        },
+        phone,
+        body: req.body
+      });
+    }
     if (!phone) {
       return res.status(400).json({ error: 'phone is required' });
     }
     const user = await getUserByUidOrAddress({ address: phone });
     if (!user) {
+      if (usergetLog) {
+        console.warn('[userget] user not found', { phone });
+      }
       return res.status(404).json({ error: 'user not found' });
+    }
+    if (usergetLog) {
+      console.info('[userget] found user', {
+        phone,
+        id: user.id,
+        external_id: user.external_id,
+        mesibo_user_id: user.mesibo_user_id
+      });
     }
     return res.json({
       result: 'OK',
@@ -102,6 +126,9 @@ router.post('/userget', async (req, res) => {
       users: user
     });
   } catch (e) {
+    if (usergetLog) {
+      console.error('[userget] error', e);
+    }
     return res.status(400).json({ error: e.message });
   }
 });
